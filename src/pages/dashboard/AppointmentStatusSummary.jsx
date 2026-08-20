@@ -1,4 +1,5 @@
 import Card from "../../components/ui/Card.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import { ClipboardList } from "lucide-react";
 
 // Matches ghm.hms.enums.AppointmentStatus (IN_PROGRESS/RESCHEDULED omitted
@@ -41,7 +42,7 @@ export default function AppointmentStatusSummary({ appointments, loading }) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-ink-800/40">Loading…</p>
+        <LoadingState />
       ) : (
         <>
           <div className="mb-4 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">

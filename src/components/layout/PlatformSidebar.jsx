@@ -21,12 +21,17 @@ export default function PlatformSidebar({ open, onNavigate }) {
       }`}
     >
       <div className="mb-1 flex items-center gap-2 px-2">
-        <span className="grid h-9 w-9 place-items-center rounded-lg bg-amber-500">
+        <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg bg-amber-500">
           <ShieldAlert size={20} />
         </span>
-        <span className="font-display text-lg font-bold tracking-tight">GHM · Platform</span>
+        <span>
+          <span className="block font-display text-lg font-bold leading-tight tracking-tight">Arogayam</span>
+          <span className="block text-[11px] font-medium leading-tight text-white/40">
+            Powered by Global Health Matrix
+          </span>
+        </span>
       </div>
-      <p className="mb-7 px-2 text-[11px] font-medium uppercase tracking-wider text-white/40">
+      <p className="mb-7 mt-3 px-2 text-[11px] font-medium uppercase tracking-wider text-white/40">
         Platform administration
       </p>
 
@@ -38,8 +43,10 @@ export default function PlatformSidebar({ open, onNavigate }) {
             end={end}
             onClick={onNavigate}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                isActive ? "bg-amber-500 text-black shadow-pop" : "text-white/65 hover:bg-white/5 hover:text-white"
+              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
+                isActive
+                  ? "bg-amber-500 text-black shadow-pop"
+                  : "text-white/65 hover:translate-x-0.5 hover:bg-white/5 hover:text-white"
               }`
             }
           >

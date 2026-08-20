@@ -1,4 +1,4 @@
-import api, { unwrap } from "../apiClient";
+import api, { unwrap, downloadDocument } from "../apiClient";
 
 // Ward/Bed/Admission (IPD) API client.
 //
@@ -103,4 +103,12 @@ export function transferOutAdmission(id, transferNotes) {
 // Ends the admission (status = Discharged) and produces a DischargeSummaryResponseDTO.
 export function dischargeAdmission(id, payload) {
   return unwrap(api.patch(`/admission/${id}/discharge`, payload));
+}
+
+// GET /admission/{id}/discharge-summary/pdf — server-rendered discharge summary
+// PDF. Backend rejects with a validation error if the admission hasn't been
+// discharged yet (no discharge summary to render) - only call this once
+// getAdmission(id).dischargeSummary is present.
+export function downloadDischargeSummaryPdf(id) {
+  return downloadDocument(`/admission/${id}/discharge-summary/pdf`, `discharge-summary-${id}.pdf`);
 }

@@ -14,6 +14,13 @@ export default function SubResourceSection({
   api,
   entityId,
   canEdit,
+  // Some sub-resources don't support the full create/edit/delete set (e.g.
+  // a signed consent form is immutable - create+delete only, no edit; plain
+  // feedback is create-only). These three default to `canEdit` so every
+  // existing full-CRUD call site is unaffected.
+  canAdd = canEdit,
+  canEditItem = canEdit,
+  canDeleteItem = canEdit,
   onChange,
 }) {
   const [formOpen, setFormOpen] = useState(false);
@@ -45,7 +52,7 @@ export default function SubResourceSection({
           ) : null}
           <h3 className="font-semibold">{title}</h3>
         </div>
-        {canEdit ? (
+        {canAdd ? (
           <button
             onClick={() => {
               setEditing(null);
@@ -74,25 +81,29 @@ export default function SubResourceSection({
                   {secondary ? <p className="text-xs text-ink-800/50">{secondary}</p> : null}
                   {extra ? <div className="mt-1">{extra}</div> : null}
                 </div>
-                {canEdit ? (
+                {canEditItem || canDeleteItem ? (
                   <div className="flex flex-shrink-0 gap-1">
-                    <button
-                      onClick={() => {
-                        setEditing(item);
-                        setFormOpen(true);
-                      }}
-                      aria-label="Edit"
-                      className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-surface-muted hover:text-ink-800"
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      onClick={() => setDeleting(item)}
-                      aria-label="Delete"
-                      className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-accent-rose/10 hover:text-accent-rose"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+                    {canEditItem ? (
+                      <button
+                        onClick={() => {
+                          setEditing(item);
+                          setFormOpen(true);
+                        }}
+                        aria-label="Edit"
+                        className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-surface-muted hover:text-ink-800"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                    ) : null}
+                    {canDeleteItem ? (
+                      <button
+                        onClick={() => setDeleting(item)}
+                        aria-label="Delete"
+                        className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-accent-rose/10 hover:text-accent-rose"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </li>

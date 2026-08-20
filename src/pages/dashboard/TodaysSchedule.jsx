@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import Card from "../../components/ui/Card.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import { CalendarDays } from "lucide-react";
 
 const STATUS_STYLES = {
@@ -27,7 +28,7 @@ export default function TodaysSchedule({ appointments, loading }) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-ink-800/40">Loading…</p>
+        <LoadingState />
       ) : appointments.length === 0 ? (
         <p className="text-sm text-ink-800/50">No appointments booked for today yet.</p>
       ) : (

@@ -2,11 +2,30 @@ import { useEffect, useState } from "react";
 import Modal from "./Modal.jsx";
 import Field, { Select, TextArea, TextInput } from "./Field.jsx";
 
+// A required select with no blank "—" option (see the render below) can't
+// actually hold "" as a value - the browser silently displays its first
+// <option> instead while React's bound value stays out of sync with what's
+// on screen, so a user who doesn't re-touch the dropdown (because it
+// already visually shows a value) submits "" and hits a false "required"
+// error. Falling back to the first option keeps the bound state consistent
+// with what's actually rendered.
+function emptyValueFor(f) {
+  if (f.type === "checkbox") return false;
+  if (f.type === "select" && f.required && f.options?.length) return f.options[0];
+  return "";
+}
+
 function initialStateFrom(fields, record) {
   const state = {};
   for (const f of fields) {
-    if (record) state[f.name] = record[f.name] ?? (f.type === "checkbox" ? false : "");
-    else state[f.name] = f.defaultValue ?? (f.type === "checkbox" ? false : "");
+    if (record) {
+      // Most fields map 1:1 onto a record property, but a few (e.g. a time
+      // input backed by a full ISO datetime on the record) need to derive
+      // their pre-fill value instead of reading it directly.
+      state[f.name] = f.fromRecord ? f.fromRecord(record) : record[f.name] ?? emptyValueFor(f);
+    } else {
+      state[f.name] = f.defaultValue ?? emptyValueFor(f);
+    }
   }
   return state;
 }

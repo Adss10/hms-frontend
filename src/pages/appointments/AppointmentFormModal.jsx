@@ -3,22 +3,22 @@ import dayjs from "dayjs";
 import Modal from "../../components/ui/Modal.jsx";
 import Field, { Select, TextArea } from "../../components/ui/Field.jsx";
 import EntityPicker from "../../components/ui/EntityPicker.jsx";
-import { bookAppointment } from "../../lib/api/appointments.js";
+import { bookAppointment, getDoctorAvailability } from "../../lib/api/appointments.js";
 import { listPatients } from "../../lib/api/patients.js";
 import { listDoctors } from "../../lib/api/doctors.js";
 import { listDepartments } from "../../lib/api/departments.js";
 
 // Must match ghm.hms.enums.AppointmentType exactly - the backend rejects
 // anything else at JSON-deserialization time (400, before validation even runs).
-const TYPES = ["NEW_PATIENT", "FOLLOW_UP", "EMERGENCY", "WALK_IN", "ONLINE"];
-const TYPE_LABELS = {
+export const TYPES = ["NEW_PATIENT", "FOLLOW_UP", "EMERGENCY", "WALK_IN", "ONLINE"];
+export const TYPE_LABELS = {
   NEW_PATIENT: "New patient",
   FOLLOW_UP: "Follow-up",
   EMERGENCY: "Emergency",
   WALK_IN: "Walk-in",
   ONLINE: "Online",
 };
-const PRIORITIES = ["NORMAL", "URGENT", "EMERGENCY"];
+export const PRIORITIES = ["NORMAL", "URGENT", "EMERGENCY"];
 
 const EMPTY_FORM = {
   patientId: null,
@@ -39,6 +39,9 @@ export default function AppointmentFormModal({ open, onClose, defaultDate, onSav
   const [departments, setDepartments] = useState([]);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [slots, setSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [useCustomTime, setUseCustomTime] = useState(false);
 
   function set(key, value) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -47,6 +50,8 @@ export default function AppointmentFormModal({ open, onClose, defaultDate, onSav
   function reset() {
     setForm({ ...EMPTY_FORM, appointmentDate: defaultDate || dayjs().format("YYYY-MM-DD") });
     setError(null);
+    setSlots([]);
+    setUseCustomTime(false);
   }
 
   useEffect(() => {
@@ -57,6 +62,26 @@ export default function AppointmentFormModal({ open, onClose, defaultDate, onSav
         .catch(() => setDepartments([]));
     }
   }, [open, defaultDate]);
+
+  // Booking flow step 5/6 on the backend (AppointmentController.availability)
+  // - real bookable slots for this doctor+date, derived from their
+  // staff_schedule shifts minus consultationDuration minus existing
+  // bookings. Re-fetches whenever either changes; any previously selected
+  // time is stale once the doctor or date changes, so it's cleared too.
+  useEffect(() => {
+    if (!open || !form.doctorId || !form.appointmentDate) {
+      setSlots([]);
+      return;
+    }
+    set("startTime", "");
+    setUseCustomTime(false);
+    setSlotsLoading(true);
+    getDoctorAvailability(form.doctorId, form.appointmentDate)
+      .then((res) => setSlots(res?.availableSlots ?? []))
+      .catch(() => setSlots([]))
+      .finally(() => setSlotsLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, form.doctorId, form.appointmentDate]);
 
   async function searchPatients(query) {
     const page = await listPatients({ firstName: query, size: 8 });
@@ -171,12 +196,41 @@ export default function AppointmentFormModal({ open, onClose, defaultDate, onSav
             />
           </Field>
           <Field label="Time" required>
-            <input
-              type="time"
-              value={form.startTime}
-              onChange={(e) => set("startTime", e.target.value)}
-              className="w-full rounded-lg border border-ink-950/10 bg-surface px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-            />
+            {form.doctorId && form.appointmentDate && !useCustomTime ? (
+              slotsLoading ? (
+                <p className="py-2 text-sm text-ink-800/50">Loading available slots…</p>
+              ) : slots.length > 0 ? (
+                <Select value={form.startTime} onChange={(e) => set("startTime", e.target.value)}>
+                  <option value="">Select a slot…</option>
+                  {slots.map((s) => (
+                    <option key={s.startTime} value={s.startTime.slice(0, 5)}>
+                      {dayjs(`2000-01-01T${s.startTime}`).format("h:mm A")} – {dayjs(`2000-01-01T${s.endTime}`).format("h:mm A")}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <p className="py-2 text-sm text-ink-800/50">No open slots for this doctor on this date.</p>
+              )
+            ) : (
+              <input
+                type="time"
+                value={form.startTime}
+                onChange={(e) => set("startTime", e.target.value)}
+                className="w-full rounded-lg border border-ink-950/10 bg-surface px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+              />
+            )}
+            {form.doctorId && form.appointmentDate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setUseCustomTime((v) => !v);
+                  set("startTime", "");
+                }}
+                className="mt-1 text-xs font-medium text-brand-600 hover:underline"
+              >
+                {useCustomTime ? "Pick from available slots instead" : "Enter a custom time instead"}
+              </button>
+            ) : null}
           </Field>
         </div>
 

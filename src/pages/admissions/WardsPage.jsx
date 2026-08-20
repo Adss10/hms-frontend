@@ -33,7 +33,10 @@ export default function WardsPage() {
   const [bedStatusError, setBedStatusError] = useState(null);
 
   const loadBeds = useCallback((wardId) => {
-    setBedsByWard((prev) => ({ ...prev, [wardId]: { ...(prev[wardId] ?? {}), loading: true, error: null } }));
+    setBedsByWard((prev) => ({
+      ...prev,
+      [wardId]: { beds: prev[wardId]?.beds ?? [], loading: true, error: null },
+    }));
     listBeds(wardId)
       .then((beds) => {
         setBedsByWard((prev) => ({ ...prev, [wardId]: { beds, loading: false, error: null } }));

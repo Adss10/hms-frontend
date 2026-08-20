@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import { Award, ArrowLeft, Briefcase, CalendarClock, Pencil, Phone, Stethoscope } from "lucide-react";
+import { Award, ArrowLeft, Briefcase, Building2, CalendarClock, CalendarDays, Pencil, Phone, Stethoscope } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import DocumentsSection from "../../components/ui/DocumentsSection.jsx";
@@ -13,11 +13,31 @@ import {
   staffDocuments,
   staffExperience,
   staffQualifications,
+  staffSchedule,
   staffSpecializations,
 } from "../../lib/api/staff.js";
+import { getOtherHospitalSchedule } from "../../lib/api/schedule.js";
 import StaffFormModal from "./StaffFormModal.jsx";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const SHIFT_TYPES = ["Morning", "Evening", "Night", "OnCall"];
+const SHIFT_STATUS_TONE = { PENDING: "amber", ACCEPTED: "brand", DECLINED: "muted" };
+
+// The shift form collects one date plus two plain "HH:mm" times (see the
+// SubResourceSection fields below) - StaffScheduleRequestDTO wants
+// startTime/endTime as full LocalDateTime strings, so this recombines them
+// right before the request. SubResourceSection calls `api.create`/`update`
+// directly with the raw form payload, with no transform step of its own.
+function combineShiftDateTime({ shiftDate, startTime, endTime, ...rest }) {
+  return { ...rest, shiftDate, startTime: `${shiftDate}T${startTime}:00`, endTime: `${shiftDate}T${endTime}:00` };
+}
+const scheduleApi = {
+  list: staffSchedule.list,
+  create: (staffId, payload) => staffSchedule.create(staffId, combineShiftDateTime(payload)),
+  update: (staffId, id, payload) => staffSchedule.update(staffId, id, combineShiftDateTime(payload)),
+  remove: staffSchedule.remove,
+};
+const timeFromRecord = (key) => (record) => record[key]?.slice(11, 16);
 
 export default function StaffDetailPage() {
   const { id } = useParams();
@@ -30,6 +50,13 @@ export default function StaffDetailPage() {
   const [error, setError] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
 
+  // Not part of the bundled profile response (unlike qualifications/
+  // availability/etc.) - StaffScheduleController is its own endpoint family,
+  // fetched separately here.
+  const [schedule, setSchedule] = useState([]);
+  const [otherHospitalSchedules, setOtherHospitalSchedules] = useState([]);
+  const canViewSchedule = can("SCHEDULE_READ");
+
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
@@ -39,7 +66,14 @@ export default function StaffDetailPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  const loadSchedule = useCallback(() => {
+    if (!canViewSchedule) return;
+    staffSchedule.list(id).then(setSchedule).catch(() => setSchedule([]));
+    getOtherHospitalSchedule(id).then(setOtherHospitalSchedules).catch(() => setOtherHospitalSchedules([]));
+  }, [id, canViewSchedule]);
+
   useEffect(load, [load]);
+  useEffect(loadSchedule, [loadSchedule]);
 
   if (loading) return <p className="py-12 text-center text-sm text-ink-800/40">Loading staff member…</p>;
 
@@ -187,6 +221,73 @@ export default function StaffDetailPage() {
             extra: !a.isActive ? <Badge tone="muted">Inactive</Badge> : null,
           })}
         />
+
+        {canViewSchedule ? (
+          <SubResourceSection
+            title="Shift Schedule"
+            icon={CalendarDays}
+            emptyLabel="No shifts scheduled. Appointments can't be booked with this staff member until at least one shift is added."
+            items={schedule}
+            entityId={id}
+            canEdit={can("SCHEDULE_CREATE")}
+            api={scheduleApi}
+            onChange={loadSchedule}
+            fields={[
+              { name: "shiftDate", label: "Shift date", type: "date", required: true },
+              { name: "shiftType", label: "Shift type", type: "select", required: true, options: SHIFT_TYPES },
+              { name: "startTime", label: "Start time", type: "time", required: true, fromRecord: timeFromRecord("startTime") },
+              { name: "endTime", label: "End time", type: "time", required: true, fromRecord: timeFromRecord("endTime") },
+            ]}
+            renderItem={(s) => ({
+              primary: `${s.shiftType} · ${dayjs(s.shiftDate).format("D MMM YYYY")}`,
+              secondary: `${dayjs(s.startTime).format("h:mm A")} – ${dayjs(s.endTime).format("h:mm A")}`,
+              extra: (
+                <Badge tone={SHIFT_STATUS_TONE[s.status] ?? "muted"}>
+                  {s.status === "PENDING" ? "Pending" : s.status === "DECLINED" ? "Declined" : "Accepted"}
+                </Badge>
+              ),
+            })}
+          />
+        ) : null}
+
+        {canViewSchedule && otherHospitalSchedules.length > 0 ? (
+          <Card>
+            <div className="mb-4 flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-600">
+                <Building2 size={16} />
+              </span>
+              <h3 className="font-semibold">Also works at</h3>
+            </div>
+            <div className="space-y-4">
+              {otherHospitalSchedules.map((h, i) => (
+                <div key={i} className="rounded-lg border border-ink-950/10 p-3">
+                  <p className="text-sm font-medium text-ink-950">{h.hospitalName}</p>
+                  <p className="mb-2 text-xs text-ink-800/50">
+                    {h.departmentName}
+                    {h.designationName ? ` · ${h.designationName}` : ""}
+                  </p>
+                  {h.shifts.length === 0 ? (
+                    <p className="text-xs text-ink-800/40">No shifts scheduled there.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {h.shifts.map((s, j) => (
+                        <li key={j} className="flex items-center gap-2 text-xs text-ink-800/70">
+                          <span>
+                            {s.shiftType} · {dayjs(s.shiftDate).format("D MMM YYYY")} · {dayjs(s.startTime).format("h:mm A")}–
+                            {dayjs(s.endTime).format("h:mm A")}
+                          </span>
+                          <Badge tone={SHIFT_STATUS_TONE[s.status] ?? "muted"}>
+                            {s.status === "PENDING" ? "Pending" : s.status === "DECLINED" ? "Declined" : "Accepted"}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
 
         <DocumentsSection documents={documents} entityId={id} documentsApi={staffDocuments} canEdit={can("STAFF_UPDATE")} onChange={load} />
       </div>

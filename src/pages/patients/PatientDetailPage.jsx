@@ -6,9 +6,11 @@ import {
   ArrowLeft,
   FileText,
   HeartPulse,
+  MessageSquare,
   Pencil,
   Phone,
   ShieldAlert,
+  ShieldCheck,
   Syringe,
   Users,
 } from "lucide-react";
@@ -18,9 +20,12 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import {
   getPatientProfile,
   patientAllergies,
+  patientConsentForms,
   patientDocuments,
+  patientEmergencyCases,
   patientEmergencyContacts,
   patientFamilyHistory,
+  patientFeedback,
   patientMedicalHistory,
   patientVaccinations,
 } from "../../lib/api/patients.js";
@@ -30,6 +35,8 @@ import DocumentsSection from "../../components/ui/DocumentsSection.jsx";
 
 const SEVERITY_TONE = { Mild: "brand", Moderate: "amber", Severe: "coral", LifeThreatening: "rose", Unknown: "muted" };
 const STATUS_TONE = { Active: "brand", Chronic: "amber", Resolved: "muted", Inactive: "muted", Unknown: "muted" };
+const TRIAGE_TONE = { Critical: "rose", Urgent: "amber", Stable: "brand" };
+const OUTCOME_TONE = { Admitted: "brand", Discharged: "muted", Referred: "amber", Deceased: "rose" };
 
 export default function PatientDetailPage() {
   const { id } = useParams();
@@ -42,6 +49,16 @@ export default function PatientDetailPage() {
   const [error, setError] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
 
+  // Not part of the /profile response (added after it was last touched) -
+  // loaded separately, same as ConsultationDetailPage's prescription.
+  const [consentForms, setConsentForms] = useState([]);
+  const [emergencyCases, setEmergencyCases] = useState([]);
+  const [feedback, setFeedback] = useState([]);
+
+  const canReadConsentForms = can("CONSENT_FORM_READ");
+  const canReadEmergencyCases = can("EMERGENCY_CASE_READ");
+  const canReadFeedback = can("FEEDBACK_READ");
+
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
@@ -51,9 +68,22 @@ export default function PatientDetailPage() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  // Only fetch what this role can actually read. Some roles hold CREATE
+  // without READ (Receptionist collects feedback at checkout but isn't
+  // meant to browse it back) - firing the GET anyway just 403s, and
+  // swallowing that into [] would render "No feedback recorded." right
+  // after they successfully submitted one, which reads as a silent
+  // failure. See canReadFeedback's emptyLabel below.
+  const loadGapModules = useCallback(() => {
+    if (canReadConsentForms) patientConsentForms.list(id).then(setConsentForms).catch(() => setConsentForms([]));
+    if (canReadEmergencyCases) patientEmergencyCases.list(id).then(setEmergencyCases).catch(() => setEmergencyCases([]));
+    if (canReadFeedback) patientFeedback.list(id).then(setFeedback).catch(() => setFeedback([]));
+  }, [id, canReadConsentForms, canReadEmergencyCases, canReadFeedback]);
+
   useEffect(() => {
     load();
-  }, [load]);
+    loadGapModules();
+  }, [load, loadGapModules]);
 
   if (loading) {
     return <p className="py-12 text-center text-sm text-ink-800/40">Loading patient…</p>;
@@ -260,6 +290,103 @@ export default function PatientDetailPage() {
             secondary: [c.relationship, c.phone, c.email].filter(Boolean).join(" · "),
           })}
         />
+
+        {canReadConsentForms || can("CONSENT_FORM_CREATE") ? (
+        <SubResourceSection
+          title="Consent Forms"
+          icon={ShieldCheck}
+          emptyLabel={canReadConsentForms ? "No consent forms on file." : "You can add consent forms, but not view existing ones."}
+          items={consentForms}
+          entityId={id}
+          canAdd={can("CONSENT_FORM_CREATE")}
+          canEditItem={false}
+          canDeleteItem={can("CONSENT_FORM_DELETE")}
+          api={patientConsentForms}
+          onChange={loadGapModules}
+          fields={[
+            {
+              name: "formType",
+              label: "Form type",
+              type: "select",
+              required: true,
+              defaultValue: "General",
+              options: ["Surgical", "Anesthesia", "BloodTransfusion", "DataSharing", "General"],
+              optionLabels: { BloodTransfusion: "Blood transfusion", DataSharing: "Data sharing" },
+            },
+            { name: "signedBy", label: "Signed by", required: true },
+            { name: "documentUrl", label: "Document URL" },
+          ]}
+          renderItem={(f) => ({
+            primary: f.formType,
+            secondary: `Signed by ${f.signedBy} · ${dayjs(f.signedAt).format("D MMM YYYY, h:mm A")}`,
+          })}
+        />
+        ) : null}
+
+        {canReadEmergencyCases || can("EMERGENCY_CASE_CREATE") ? (
+        <SubResourceSection
+          title="Emergency Cases"
+          icon={AlertTriangle}
+          emptyLabel={canReadEmergencyCases ? "No emergency/triage cases recorded." : "You can add emergency cases, but not view existing ones."}
+          items={emergencyCases}
+          entityId={id}
+          canAdd={can("EMERGENCY_CASE_CREATE")}
+          canEditItem={can("EMERGENCY_CASE_UPDATE")}
+          canDeleteItem={false}
+          api={patientEmergencyCases}
+          onChange={loadGapModules}
+          fields={[
+            {
+              name: "triageLevel",
+              label: "Triage level",
+              type: "select",
+              required: true,
+              defaultValue: "Stable",
+              options: ["Critical", "Urgent", "Stable"],
+            },
+            { name: "arrivalTime", label: "Arrival time", type: "datetime-local", required: true },
+            {
+              name: "outcome",
+              label: "Outcome",
+              type: "select",
+              options: ["Admitted", "Discharged", "Referred", "Deceased"],
+            },
+          ]}
+          renderItem={(e) => ({
+            primary: `Arrived ${dayjs(e.arrivalTime).format("D MMM YYYY, h:mm A")}`,
+            secondary: e.outcome || "Outcome pending",
+            extra: (
+              <div className="flex gap-1.5">
+                <Badge tone={TRIAGE_TONE[e.triageLevel] ?? "muted"}>{e.triageLevel}</Badge>
+                {e.outcome ? <Badge tone={OUTCOME_TONE[e.outcome] ?? "muted"}>{e.outcome}</Badge> : null}
+              </div>
+            ),
+          })}
+        />
+        ) : null}
+
+        {canReadFeedback || can("FEEDBACK_CREATE") ? (
+        <SubResourceSection
+          title="Feedback"
+          icon={MessageSquare}
+          emptyLabel={canReadFeedback ? "No feedback recorded." : "Submitted feedback isn't visible to your role."}
+          items={feedback}
+          entityId={id}
+          canAdd={can("FEEDBACK_CREATE")}
+          canEditItem={false}
+          canDeleteItem={false}
+          api={patientFeedback}
+          onChange={loadGapModules}
+          fields={[
+            { name: "rating", label: "Rating (1-5)", type: "number", required: true },
+            { name: "comments", label: "Comments", type: "textarea" },
+          ]}
+          renderItem={(f) => ({
+            primary: `${"★".repeat(f.rating)}${"☆".repeat(5 - f.rating)}`,
+            secondary: f.comments || null,
+          })}
+        />
+        ) : null}
 
         <DocumentsSection
           documents={documents}

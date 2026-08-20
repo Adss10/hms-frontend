@@ -1,4 +1,4 @@
-import api, { unwrap } from "../apiClient";
+import api, { downloadDocument, unwrap } from "../apiClient";
 
 // NOTE on response shapes: the main /patient endpoints (list/create/update/etc.)
 // wrap their payload as { status, statusCode, statusMessage, data }, same as the
@@ -80,6 +80,16 @@ export const patientMedicalHistory = subResource("medical-history");
 export const patientFamilyHistory = subResource("family-history");
 export const patientEmergencyContacts = subResource("emergency-contact");
 
+// Consent forms and feedback don't have a backend PUT/DELETE-or-PUT
+// respectively (see PermissionConstants.CONSENT_FORM_*/FEEDBACK_* -
+// deliberately create+delete only / create-only) - the generic factory
+// still defines .update()/.remove() on these, but SubResourceSection is
+// told canEditItem/canDeleteItem=false for them so those paths never
+// actually get called.
+export const patientConsentForms = subResource("consent-form");
+export const patientEmergencyCases = subResource("emergency-case");
+export const patientFeedback = subResource("feedback");
+
 // ---- Documents (file upload/download, not a plain JSON CRUD shape) ----
 
 export const patientDocuments = {
@@ -97,20 +107,9 @@ export const patientDocuments = {
   },
 
   // Downloads need the auth header, so this can't be a plain <a href>: fetch the
-  // bytes as a blob and trigger a client-side save.
-  download: async (patientId, id, filename) => {
-    const res = await api.get(`/patient/${patientId}/documents/${id}/download`, {
-      responseType: "blob",
-    });
-    const url = window.URL.createObjectURL(res.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename || "document";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
-  },
+  // bytes as a blob and trigger a client-side save. See downloadDocument in
+  // apiClient.js for why it also has to handle a JSON {downloadUrl} response.
+  download: (patientId, id, filename) => downloadDocument(`/patient/${patientId}/documents/${id}/download`, filename),
 
   remove: (patientId, id) => api.delete(`/patient/${patientId}/documents/${id}`),
 };

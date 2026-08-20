@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import { ArrowLeft, ArrowLeftRight, ClipboardCheck, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ClipboardCheck, Download, LogOut } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { getAdmission } from "../../lib/api/admissions.js";
+import { getAdmission, downloadDischargeSummaryPdf } from "../../lib/api/admissions.js";
 import TransferBedModal from "./TransferBedModal.jsx";
 import TransferOutModal from "./TransferOutModal.jsx";
 import DischargeModal from "./DischargeModal.jsx";
@@ -31,6 +31,7 @@ export default function AdmissionDetailPage() {
   const [transferBedOpen, setTransferBedOpen] = useState(false);
   const [transferOutOpen, setTransferOutOpen] = useState(false);
   const [dischargeOpen, setDischargeOpen] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -61,6 +62,17 @@ export default function AdmissionDetailPage() {
   }
 
   const isActive = admission.status === "Admitted";
+
+  async function handleDownloadDischargeSummary() {
+    setPdfLoading(true);
+    try {
+      await downloadDischargeSummaryPdf(admission.id);
+    } catch {
+      // Best-effort - the button stays clickable for a retry.
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -148,11 +160,20 @@ export default function AdmissionDetailPage() {
 
       {admission.status === "Discharged" && admission.dischargeSummary ? (
         <Card>
-          <div className="mb-3 flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-600">
-              <ClipboardCheck size={16} />
-            </span>
-            <h3 className="font-semibold">Discharge summary</h3>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-600">
+                <ClipboardCheck size={16} />
+              </span>
+              <h3 className="font-semibold">Discharge summary</h3>
+            </div>
+            <button
+              onClick={handleDownloadDischargeSummary}
+              disabled={pdfLoading}
+              className="flex items-center gap-1.5 rounded-lg border border-ink-950/10 px-3 py-2 text-sm font-medium text-ink-800 hover:bg-surface-muted disabled:opacity-40"
+            >
+              <Download size={14} /> {pdfLoading ? "Preparing…" : "Download PDF"}
+            </button>
           </div>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="col-span-2">

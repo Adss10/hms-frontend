@@ -41,3 +41,15 @@ export function getConsultationByAppointment(appointmentId) {
 export function getConsultationPatientHistory(patientId) {
   return unwrap(api.get(`/consultation/patient/${patientId}/history`));
 }
+
+// ---- Diagnosis (structured, ICD-coded) ----
+// Full CRUD under /consultation/{consultationId}/diagnosis, unwrapped
+// (same shape as the patient sub-resources in patients.js). Only
+// editable while the consultation is still Draft - the backend rejects
+// create/update/delete once it's Finalized.
+export const diagnoses = {
+  list: async (consultationId) => (await api.get(`/consultation/${consultationId}/diagnosis`)).data,
+  create: async (consultationId, payload) => (await api.post(`/consultation/${consultationId}/diagnosis`, payload)).data,
+  update: async (consultationId, id, payload) => (await api.put(`/consultation/${consultationId}/diagnosis/${id}`, payload)).data,
+  remove: (consultationId, id) => api.delete(`/consultation/${consultationId}/diagnosis/${id}`),
+};

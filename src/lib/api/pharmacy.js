@@ -82,6 +82,18 @@ export function getPatientDispensingHistory(patientId) {
   return unwrap(api.get(`/dispensing/patient/${patientId}/history`));
 }
 
+// GET /prescription/queue — Active prescriptions with no Dispensing record
+// against them yet, oldest first. Gated on PHARMACY_READ, not
+// PRESCRIPTION_READ - see PrescriptionController's comment on that endpoint.
+export function getPendingPrescriptions() {
+  return unwrap(api.get("/prescription/queue"));
+}
+
+// GET /dispensing/today — hospital-wide, today only.
+export function getTodayDispensing() {
+  return unwrap(api.get("/dispensing/today"));
+}
+
 // ---- Minimal read of Prescription, for dispensing context only ----
 // Prescription itself is owned by a different module/agent - this app doesn't
 // build any Prescription UI. This one read-only call just pulls enough

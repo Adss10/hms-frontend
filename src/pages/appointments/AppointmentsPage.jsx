@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import { CalendarPlus, ChevronLeft, ChevronRight, Stethoscope, X } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Stethoscope, Trash2, X } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import Modal from "../../components/ui/Modal.jsx";
+import ConfirmDialog from "../../components/ui/ConfirmDialog.jsx";
 import { Select, TextArea } from "../../components/ui/Field.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import {
@@ -12,12 +14,15 @@ import {
   checkInAppointment,
   completeAppointment,
   confirmAppointment,
+  deleteAppointment,
+  getAppointment,
   listAppointments,
   markAppointmentNoShow,
   rescheduleAppointment,
+  updateAppointment,
 } from "../../lib/api/appointments.js";
 import { createConsultation } from "../../lib/api/consultations.js";
-import AppointmentFormModal from "./AppointmentFormModal.jsx";
+import AppointmentFormModal, { PRIORITIES, TYPES, TYPE_LABELS } from "./AppointmentFormModal.jsx";
 
 const PAGE_SIZE = 15;
 
@@ -52,7 +57,7 @@ export default function AppointmentsPage() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const can = (perm) => session?.permissions?.includes(perm);
-  const [startConsultError, setStartConsultError] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
   const [date, setDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [status, setStatus] = useState("");
@@ -70,6 +75,11 @@ export default function AppointmentsPage() {
   const [rescheduleHour, setRescheduleHour] = useState("");
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [rescheduleError, setRescheduleError] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ appointmentType: "WALK_IN", priority: "NORMAL", reason: "", notes: "" });
+  const [editError, setEditError] = useState(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const params = useMemo(() => {
     const p = { fromDate: date, toDate: date, page, size: PAGE_SIZE };
@@ -96,22 +106,32 @@ export default function AppointmentsPage() {
   async function handleAdvance(appointment) {
     const action = NEXT_ACTION[appointment.status];
     if (!action) return;
-    await action.run(appointment.id);
-    load();
+    setActionError(null);
+    try {
+      await action.run(appointment.id);
+      load();
+    } catch (err) {
+      setActionError(err.response?.data?.statusMessage || err.response?.data?.message || "Couldn't update this appointment.");
+    }
   }
 
   async function handleNoShow(appointment) {
-    await markAppointmentNoShow(appointment.id);
-    load();
+    setActionError(null);
+    try {
+      await markAppointmentNoShow(appointment.id);
+      load();
+    } catch (err) {
+      setActionError(err.response?.data?.statusMessage || err.response?.data?.message || "Couldn't update this appointment.");
+    }
   }
 
   async function handleStartConsultation(appointment) {
-    setStartConsultError(null);
+    setActionError(null);
     try {
       const consultation = await createConsultation(appointment.id, {});
       navigate(`/consultations/${consultation.id}`);
     } catch (err) {
-      setStartConsultError(err.response?.data?.message || "Couldn't start a consultation for this appointment.");
+      setActionError(err.response?.data?.message || "Couldn't start a consultation for this appointment.");
     }
   }
 
@@ -161,6 +181,49 @@ export default function AppointmentsPage() {
     } catch (err) {
       setRescheduleError(err.response?.data?.statusMessage || "Couldn't reschedule this appointment.");
     }
+  }
+
+  // The row data on hand is only the lighter AppointmentSummaryDTO, which
+  // doesn't carry reason/notes - fetch the full detail first so saving
+  // doesn't silently blank them out.
+  async function openEdit(appointment) {
+    setEditTarget(appointment);
+    setEditError(null);
+    setEditLoading(true);
+    try {
+      const full = await getAppointment(appointment.id);
+      setEditForm({
+        appointmentType: full.appointmentType,
+        priority: full.priority,
+        reason: full.reason || "",
+        notes: full.notes || "",
+      });
+    } catch {
+      setEditError("Couldn't load this appointment's details.");
+    } finally {
+      setEditLoading(false);
+    }
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    try {
+      await updateAppointment(editTarget.id, {
+        appointmentType: editForm.appointmentType,
+        priority: editForm.priority,
+        reason: editForm.reason || undefined,
+        notes: editForm.notes || undefined,
+      });
+      setEditTarget(null);
+      load();
+    } catch (err) {
+      setEditError(err.response?.data?.statusMessage || "Couldn't save these changes.");
+    }
+  }
+
+  async function handleDelete() {
+    await deleteAppointment(deleteTarget.id);
+    load();
   }
 
   return (
@@ -225,12 +288,12 @@ export default function AppointmentsPage() {
           </Select>
         </div>
 
-        {startConsultError ? <p className="mb-3 text-sm text-accent-rose">{startConsultError}</p> : null}
+        {actionError ? <p className="mb-3 text-sm text-accent-rose">{actionError}</p> : null}
 
         {error ? (
           <p className="py-8 text-center text-sm text-accent-rose">{error}</p>
         ) : loading ? (
-          <p className="py-8 text-center text-sm text-ink-800/40">Loading appointments…</p>
+          <LoadingState label="Loading appointments…" />
         ) : data.content.length === 0 ? (
           <p className="py-8 text-center text-sm text-ink-800/50">No appointments on {dayjs(date).format("D MMM YYYY")}.</p>
         ) : (
@@ -288,6 +351,16 @@ export default function AppointmentsPage() {
                         {can("APPOINTMENT_CANCEL") && CANCELLABLE.has(a.status) ? (
                           <button onClick={() => openCancel(a)} aria-label="Cancel appointment" className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-accent-rose/10 hover:text-accent-rose">
                             <X size={14} />
+                          </button>
+                        ) : null}
+                        {can("APPOINTMENT_UPDATE") && a.status !== "CANCELLED" ? (
+                          <button onClick={() => openEdit(a)} aria-label="Edit appointment" className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-surface-muted hover:text-ink-800">
+                            <Pencil size={13} />
+                          </button>
+                        ) : null}
+                        {can("APPOINTMENT_DELETE") && a.status === "SCHEDULED" ? (
+                          <button onClick={() => setDeleteTarget(a)} aria-label="Delete appointment" className="grid h-7 w-7 place-items-center rounded-lg text-ink-800/40 hover:bg-accent-rose/10 hover:text-accent-rose">
+                            <Trash2 size={13} />
                           </button>
                         ) : null}
                       </div>
@@ -370,6 +443,51 @@ export default function AppointmentsPage() {
           </div>
         </form>
       </Modal>
+
+      <Modal open={!!editTarget} onClose={() => setEditTarget(null)} title="Edit appointment" width="max-w-sm">
+        {editLoading ? (
+          <p className="py-4 text-center text-sm text-ink-800/40">Loading…</p>
+        ) : (
+          <form onSubmit={handleEditSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <Select value={editForm.appointmentType} onChange={(e) => setEditForm((f) => ({ ...f, appointmentType: e.target.value }))}>
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </Select>
+              <Select value={editForm.priority} onChange={(e) => setEditForm((f) => ({ ...f, priority: e.target.value }))}>
+                {PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {p.charAt(0) + p.slice(1).toLowerCase()}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <TextArea rows={2} placeholder="Reason" value={editForm.reason} onChange={(e) => setEditForm((f) => ({ ...f, reason: e.target.value }))} />
+            <TextArea rows={2} placeholder="Notes" value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} />
+            {editError ? <p className="text-sm text-accent-rose">{editError}</p> : null}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditTarget(null)} className="rounded-lg px-4 py-2 text-sm font-medium text-ink-800/70 hover:bg-surface-muted">
+                Cancel
+              </button>
+              <button type="submit" className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">
+                Save changes
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title="Delete this appointment?"
+        description={deleteTarget ? `${deleteTarget.patientName}'s appointment with Dr. ${deleteTarget.doctorName} will be permanently deleted. This can't be undone.` : ""}
+        confirmLabel="Delete"
+      />
     </div>
   );
 }

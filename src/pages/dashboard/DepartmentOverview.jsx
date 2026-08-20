@@ -1,4 +1,5 @@
 import Card from "../../components/ui/Card.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import { Building2 } from "lucide-react";
 
 const BAR_COLORS = ["bg-brand-500", "bg-brand-400", "bg-ink-900", "bg-accent-amber", "bg-accent-coral", "bg-ink-800"];
@@ -19,7 +20,7 @@ export default function DepartmentOverview({ departments, loading }) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-ink-800/40">Loading…</p>
+        <LoadingState />
       ) : departments.length === 0 ? (
         <p className="text-sm text-ink-800/50">No doctors registered yet.</p>
       ) : (

@@ -96,7 +96,7 @@ export default function UsersPage() {
         </div>
         {can("STAFF_CREATE") ? (
           <Link
-            to="/staff"
+            to="/staff?add=1"
             className="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-pop hover:bg-brand-600"
           >
             <UserPlus size={16} /> Add staff

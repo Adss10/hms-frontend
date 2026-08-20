@@ -41,6 +41,7 @@ export default function QueuePage() {
   const [queue, setQueue] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
   useEffect(() => {
     listDoctors({ size: 200 })
@@ -67,13 +68,23 @@ export default function QueuePage() {
   async function advance(appointment) {
     const action = NEXT_ACTION[appointment.status];
     if (!action) return;
-    await action.run(appointment.id);
-    load();
+    setActionError(null);
+    try {
+      await action.run(appointment.id);
+      load();
+    } catch (err) {
+      setActionError(err.response?.data?.statusMessage || err.response?.data?.message || "Couldn't update this appointment.");
+    }
   }
 
   async function markNoShow(appointment) {
-    await markAppointmentNoShow(appointment.id);
-    load();
+    setActionError(null);
+    try {
+      await markAppointmentNoShow(appointment.id);
+      load();
+    } catch (err) {
+      setActionError(err.response?.data?.statusMessage || err.response?.data?.message || "Couldn't update this appointment.");
+    }
   }
 
   const waiting = queue.filter((a) => WAITING_STATUSES.has(a.status));
@@ -105,6 +116,8 @@ export default function QueuePage() {
           </div>
           {waiting.length > 0 ? <Badge tone="brand">{waiting.length} waiting</Badge> : null}
         </div>
+
+        {actionError ? <p className="mb-3 text-sm text-accent-rose">{actionError}</p> : null}
 
         {error ? (
           <p className="py-8 text-center text-sm text-accent-rose">{error}</p>

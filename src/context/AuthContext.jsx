@@ -158,7 +158,7 @@ export function AuthProvider({ children }) {
           roles: scoped.roles,
           hospitalMemberships: memberships,
         });
-        window.location.assign("/");
+        window.location.assign("/dashboard");
       } catch (err) {
         const message = err.response?.data?.statusMessage || "Couldn't switch hospitals. Try again.";
         setError(message);

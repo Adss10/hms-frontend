@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
-import { FileText, Plus, Receipt } from "lucide-react";
+import { FileText, Plus, Receipt, ShieldCheck } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import StatCard from "../../components/ui/StatCard.jsx";
@@ -10,9 +10,12 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { listPatients } from "../../lib/api/patients.js";
 import { getPatientInvoiceHistory } from "../../lib/api/billing.js";
+import { getPatientInsuranceClaimHistory } from "../../lib/api/insuranceClaims.js";
 import InvoiceFormModal from "./InvoiceFormModal.jsx";
+import InsuranceClaimFormModal from "./InsuranceClaimFormModal.jsx";
 
 const STATUS_TONE = { Unpaid: "amber", PartiallyPaid: "amber", Paid: "brand", Cancelled: "muted" };
+const CLAIM_STATUS_TONE = { Draft: "muted", Submitted: "amber", UnderReview: "amber", Approved: "brand", Rejected: "rose", Paid: "brand" };
 
 // Same name-vs-MRN heuristic PatientsPage uses: the backend doesn't offer a
 // combined "search" param, so route the query to whichever filter fits.
@@ -34,7 +37,13 @@ export default function BillingPage() {
   const [error, setError] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
 
+  const [claims, setClaims] = useState([]);
+  const [claimsLoading, setClaimsLoading] = useState(false);
+  const [claimsError, setClaimsError] = useState(null);
+  const [claimFormOpen, setClaimFormOpen] = useState(false);
+
   const canViewHistory = can(PERMISSIONS.BILLING_VIEW_HISTORY);
+  const canViewClaims = can(PERMISSIONS.INSURANCE_CLAIM_READ);
 
   const loadHistory = useCallback(
     (p) => {
@@ -49,10 +58,28 @@ export default function BillingPage() {
     [canViewHistory]
   );
 
+  const loadClaims = useCallback(
+    (p) => {
+      if (!p || !canViewClaims) return;
+      setClaimsLoading(true);
+      setClaimsError(null);
+      getPatientInsuranceClaimHistory(p.id)
+        .then(setClaims)
+        .catch(() => setClaimsError("Couldn't load this patient's insurance claims."))
+        .finally(() => setClaimsLoading(false));
+    },
+    [canViewClaims]
+  );
+
   useEffect(() => {
-    if (patient) loadHistory(patient);
-    else setHistory([]);
-  }, [patient, loadHistory]);
+    if (patient) {
+      loadHistory(patient);
+      loadClaims(patient);
+    } else {
+      setHistory([]);
+      setClaims([]);
+    }
+  }, [patient, loadHistory, loadClaims]);
 
   function handleSelectPatient(p) {
     setPatient(p);
@@ -67,6 +94,11 @@ export default function BillingPage() {
   function handleInvoiceCreated(invoice) {
     loadHistory(patient);
     navigate(`/billing/invoices/${invoice.id}`);
+  }
+
+  function handleClaimCreated(claim) {
+    loadClaims(patient);
+    navigate(`/billing/claims/${claim.id}`);
   }
 
   const outstandingTotal = history.reduce((sum, inv) => sum + (Number(inv.balanceAmount) || 0), 0);
@@ -191,10 +223,70 @@ export default function BillingPage() {
               </div>
             )}
           </Card>
+
+          <Card>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Insurance Claims</h2>
+                <p className="text-sm text-ink-800/60">Claims filed with this patient's insurer.</p>
+              </div>
+              {can(PERMISSIONS.INSURANCE_CLAIM_CREATE) ? (
+                <button
+                  onClick={() => setClaimFormOpen(true)}
+                  className="flex items-center gap-2 rounded-lg border border-ink-950/10 px-4 py-2.5 text-sm font-medium text-ink-800 hover:bg-surface-muted"
+                >
+                  <ShieldCheck size={16} /> File claim
+                </button>
+              ) : null}
+            </div>
+
+            {!canViewClaims ? (
+              <p className="py-8 text-center text-sm text-ink-800/50">You don't have permission to view this patient's insurance claims.</p>
+            ) : claimsError ? (
+              <p className="py-8 text-center text-sm text-accent-rose">{claimsError}</p>
+            ) : claimsLoading ? (
+              <p className="py-8 text-center text-sm text-ink-800/40">Loading claims…</p>
+            ) : claims.length === 0 ? (
+              <p className="py-8 text-center text-sm text-ink-800/50">No insurance claims yet for this patient.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-ink-950/5 text-xs uppercase tracking-wide text-ink-800/40">
+                      <th className="py-2 pr-4 font-medium">Provider</th>
+                      <th className="py-2 pr-4 font-medium">Status</th>
+                      <th className="py-2 pr-4 font-medium text-right">Claimed</th>
+                      <th className="py-2 pr-2 font-medium text-right">Approved</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {claims.map((c) => (
+                      <tr key={c.id} className="border-b border-ink-950/5 last:border-0 hover:bg-surface-muted/50">
+                        <td className="py-3 pr-4">
+                          <button
+                            onClick={() => navigate(`/billing/claims/${c.id}`)}
+                            className="font-medium text-brand-600 hover:underline"
+                          >
+                            {c.insuranceProvider}
+                          </button>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <Badge tone={CLAIM_STATUS_TONE[c.status] ?? "muted"}>{c.status}</Badge>
+                        </td>
+                        <td className="py-3 pr-4 text-right">{Number(c.claimedAmount).toFixed(2)}</td>
+                        <td className="py-3 pr-2 text-right">{c.approvedAmount != null ? Number(c.approvedAmount).toFixed(2) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
         </>
       )}
 
       <InvoiceFormModal open={formOpen} onClose={() => setFormOpen(false)} patient={patient} onSaved={handleInvoiceCreated} />
+      <InsuranceClaimFormModal open={claimFormOpen} onClose={() => setClaimFormOpen(false)} patient={patient} onSaved={handleClaimCreated} />
     </div>
   );
 }

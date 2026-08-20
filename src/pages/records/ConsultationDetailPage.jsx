@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import { ArrowLeft, Lock, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Lock, Pencil, Plus, Stethoscope, Trash2, X } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.jsx";
 import Field, { TextArea, TextInput } from "../../components/ui/Field.jsx";
+import SubResourceSection from "../../components/ui/SubResourceSection.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { PERMISSIONS } from "../../lib/permissions.js";
-import { finalizeConsultation, getConsultation, updateConsultation } from "../../lib/api/consultations.js";
+import { diagnoses as diagnosesApi, finalizeConsultation, getConsultation, updateConsultation } from "../../lib/api/consultations.js";
 import {
   cancelPrescription,
   createPrescription,
@@ -81,6 +82,12 @@ export default function ConsultationDetailPage() {
   const [rxSaveError, setRxSaveError] = useState(null);
   const [cancelRxOpen, setCancelRxOpen] = useState(false);
 
+  const [diagnoses, setDiagnoses] = useState([]);
+
+  const loadDiagnoses = useCallback(() => {
+    diagnosesApi.list(id).then(setDiagnoses).catch(() => setDiagnoses([]));
+  }, [id]);
+
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
@@ -112,7 +119,8 @@ export default function ConsultationDetailPage() {
   useEffect(() => {
     load();
     loadPrescription();
-  }, [load, loadPrescription]);
+    loadDiagnoses();
+  }, [load, loadPrescription, loadDiagnoses]);
 
   function setField(key, value) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -482,6 +490,35 @@ export default function ConsultationDetailPage() {
           </form>
         ) : null}
       </Card>
+
+      <SubResourceSection
+        title="Diagnoses"
+        icon={Stethoscope}
+        emptyLabel="No diagnoses recorded for this consultation."
+        items={diagnoses}
+        entityId={id}
+        canAdd={can(PERMISSIONS.DIAGNOSIS_CREATE) && isDraft}
+        canEditItem={can(PERMISSIONS.DIAGNOSIS_UPDATE) && isDraft}
+        canDeleteItem={can(PERMISSIONS.DIAGNOSIS_DELETE) && isDraft}
+        api={diagnosesApi}
+        onChange={loadDiagnoses}
+        fields={[
+          { name: "icdCode", label: "ICD code", required: true, placeholder: "e.g. J06.9" },
+          { name: "description", label: "Description", type: "textarea" },
+          {
+            name: "diagnosisType",
+            label: "Type",
+            type: "select",
+            required: true,
+            defaultValue: "Primary",
+            options: ["Primary", "Secondary"],
+          },
+        ]}
+        renderItem={(d) => ({
+          primary: `${d.icdCode} · ${d.diagnosisType}`,
+          secondary: d.description,
+        })}
+      />
 
       <ConfirmDialog
         open={finalizeOpen}

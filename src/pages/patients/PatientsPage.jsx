@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import { Pencil, Plus, Power, PowerOff, Search, Trash2 } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.jsx";
 import { Select, TextInput } from "../../components/ui/Field.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -139,7 +140,7 @@ export default function PatientsPage() {
         {error ? (
           <p className="py-8 text-center text-sm text-accent-rose">{error}</p>
         ) : loading ? (
-          <p className="py-8 text-center text-sm text-ink-800/40">Loading patients…</p>
+          <LoadingState label="Loading patients…" />
         ) : data.content.length === 0 ? (
           <p className="py-8 text-center text-sm text-ink-800/50">No patients match these filters.</p>
         ) : (

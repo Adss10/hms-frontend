@@ -1,4 +1,4 @@
-import api, { unwrap } from "../apiClient";
+import api, { downloadDocument, unwrap } from "../apiClient";
 
 // GET /doctor — Page<DoctorSummaryDTO>, scoped to the active hospital.
 export function listDoctors(params = {}) {
@@ -67,17 +67,7 @@ export const doctorDocuments = {
     return res.data;
   },
 
-  download: async (doctorId, id, filename) => {
-    const res = await api.get(`/doctor/${doctorId}/documents/${id}/download`, { responseType: "blob" });
-    const url = window.URL.createObjectURL(res.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename || "document";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
-  },
+  download: (doctorId, id, filename) => downloadDocument(`/doctor/${doctorId}/documents/${id}/download`, filename),
 
   remove: (doctorId, id) => api.delete(`/doctor/${doctorId}/documents/${id}`),
 };

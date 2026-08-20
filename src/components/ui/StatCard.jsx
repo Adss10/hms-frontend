@@ -8,7 +8,7 @@ export default function StatCard({ icon: Icon, label, value, trend, tone = "bran
 
   return (
     <div
-      className={`flex items-start justify-between rounded-xl2 p-5 shadow-card ${toneClasses[tone]}`}
+      className={`flex items-start justify-between rounded-xl2 p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-pop ${toneClasses[tone]}`}
     >
       <div className="flex items-start gap-3">
         <span

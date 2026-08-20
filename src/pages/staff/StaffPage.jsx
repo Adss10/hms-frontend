@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Pencil, Plus, Power, PowerOff, Search, Trash2 } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
@@ -15,6 +15,7 @@ const PAGE_SIZE = 10;
 
 export default function StaffPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session } = useAuth();
   const can = (perm) => session?.permissions?.includes(perm);
 
@@ -29,11 +30,24 @@ export default function StaffPage() {
   const [formTarget, setFormTarget] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [inviteBanner, setInviteBanner] = useState(null);
 
   useEffect(() => {
     listDepartments().then(setDepartments).catch(() => setDepartments([]));
     listAllDesignations().then(setDesignations).catch(() => setDesignations([]));
   }, []);
+
+  // Lets links elsewhere (e.g. the Users page's "Add staff" button, since
+  // creating a user only makes sense alongside a staff profile) land
+  // straight in the creation form instead of just the bare list - open once,
+  // then strip the param so it doesn't reopen on back-navigation or refresh.
+  useEffect(() => {
+    if (searchParams.get("add") === "1" && can("STAFF_CREATE")) {
+      setFormTarget({});
+      setSearchParams({}, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const params = useMemo(() => {
     const p = { page, size: PAGE_SIZE };
@@ -71,6 +85,15 @@ export default function StaffPage() {
     load();
   }
 
+  function handleStaffSaved(saved) {
+    setInviteBanner(
+      saved?.inviteStatus === "PENDING"
+        ? `Invite sent to ${saved.userEmail} — pending their acceptance.`
+        : null
+    );
+    load();
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -87,6 +110,10 @@ export default function StaffPage() {
           </button>
         ) : null}
       </div>
+
+      {inviteBanner ? (
+        <p className="rounded-lg bg-accent-amber/15 px-4 py-2.5 text-sm text-accent-amber">{inviteBanner}</p>
+      ) : null}
 
       <Card>
         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -162,7 +189,11 @@ export default function StaffPage() {
                     <td className="py-3 pr-4 text-ink-800/70">{s.designationName}</td>
                     <td className="py-3 pr-4 text-ink-800/70">{s.contactNo || "—"}</td>
                     <td className="py-3 pr-4">
-                      <Badge tone={s.isActive ? "brand" : "muted"}>{s.isActive ? "Active" : "Inactive"}</Badge>
+                      {s.inviteStatus === "PENDING" ? (
+                        <Badge tone="amber">Pending invite</Badge>
+                      ) : (
+                        <Badge tone={s.isActive ? "brand" : "muted"}>{s.isActive ? "Active" : "Inactive"}</Badge>
+                      )}
                     </td>
                     <td className="py-3 pr-2">
                       <div className="flex justify-end gap-1">
@@ -171,7 +202,7 @@ export default function StaffPage() {
                             <Pencil size={15} />
                           </button>
                         ) : null}
-                        {can("STAFF_STATUS_UPDATE") ? (
+                        {can("STAFF_STATUS_UPDATE") && s.inviteStatus !== "PENDING" ? (
                           <button
                             onClick={() => setStatusTarget(s)}
                             aria-label={s.isActive ? "Deactivate staff" : "Activate staff"}
@@ -211,7 +242,7 @@ export default function StaffPage() {
         ) : null}
       </Card>
 
-      <StaffFormModal open={!!formTarget} staff={formTarget && formTarget.id ? formTarget : null} onClose={() => setFormTarget(null)} onSaved={load} />
+      <StaffFormModal open={!!formTarget} staff={formTarget && formTarget.id ? formTarget : null} onClose={() => setFormTarget(null)} onSaved={handleStaffSaved} />
 
       <ConfirmDialog
         open={!!statusTarget}

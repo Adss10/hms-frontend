@@ -4,10 +4,10 @@ import api, { unwrap } from "../apiClient";
 // Every payload here is wrapped as { status, statusCode, statusMessage, data } -
 // use `unwrap` for all of them, same as the rest of the backend.
 //
-// IMPORTANT: there is NO bare "list all lab orders" endpoint. Orders are only
-// reachable by consultation id (getByConsultation) or by patient history
-// (getPatientHistory) - confirmed by reading LabOrderController.java in full.
-// Do not add a listLabOrders() here; it doesn't exist on the backend.
+// Note there is still no bare "list every lab order" endpoint - orders are
+// reachable by consultation id, by patient history, or (added for the lab
+// tech dashboard) the hospital-wide pending-items queue below. There's no
+// general unfiltered order list beyond those three.
 //
 // Also note: GET /lab-test only accepts `page`/`size` - there is no server-side
 // search/filter query param (LabTestController.getAll takes just page & size,
@@ -91,4 +91,12 @@ export function verifyLabResult(orderId, itemId) {
 // PATCH /lab-order/{orderId}/items/{itemId}/cancel - Ordered/SampleCollected/ResultEntered -> Cancelled.
 export function cancelLabOrderItem(orderId, itemId) {
   return unwrap(api.patch(`/lab-order/${orderId}/items/${itemId}/cancel`));
+}
+
+// GET /lab-order/queue - hospital-wide, items still in status Ordered or
+// SampleCollected, STAT/URGENT first then oldest first. The lab tech
+// dashboard's work queue - LabQueueItemDTO: { labOrderId, itemId, patientId,
+// patientName, testName, sampleType, status, priority, orderedAt }.
+export function getLabQueue() {
+  return unwrap(api.get("/lab-order/queue"));
 }

@@ -26,7 +26,7 @@ export default function ProtectedRoute({ children, variant = "hospital" }) {
       return <Navigate to="/login" replace />;
     }
     if (!isPlatformAdmin) {
-      return <Navigate to="/" replace />;
+      return <Navigate to="/dashboard" replace />;
     }
     return children;
   }

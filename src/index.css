@@ -18,8 +18,9 @@
     @apply font-display text-ink-950;
   }
   :focus-visible {
-    outline: 2px solid #12946a;
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: 0 0 0 2px #f3f8f6, 0 0 0 4px rgba(18, 148, 106, 0.55);
+    border-radius: 0.375rem;
   }
 }
 
@@ -31,5 +32,42 @@
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background: rgba(15, 76, 66, 0.18);
     border-radius: 999px;
+  }
+
+  /* Entrance animations - plain CSS, no animation library. Respect
+     prefers-reduced-motion by skipping straight to the end state. */
+  .animate-fade-in {
+    animation: fade-in 0.5s ease-out both;
+  }
+  .animate-scale-in {
+    animation: scale-in 0.18s ease-out both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-in,
+    .animate-scale-in {
+      animation-duration: 0.001s;
+    }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }

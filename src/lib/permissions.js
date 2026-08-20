@@ -24,6 +24,10 @@ export const PERMISSIONS = {
   STAFF_READ: "STAFF_READ",
   DOCTOR_READ: "DOCTOR_READ",
 
+  // Schedule - see V28 migration.
+  SCHEDULE_READ: "SCHEDULE_READ",
+  SCHEDULE_VIEW_ALL: "SCHEDULE_VIEW_ALL",
+
   // Consultation - see V30 migration.
   CONSULTATION_CREATE: "CONSULTATION_CREATE",
   CONSULTATION_READ: "CONSULTATION_READ",
@@ -119,9 +123,36 @@ export const PERMISSIONS = {
   // Audit (seeded on the backend, no read endpoint wired yet — see
   // PermissionConstants.java's own comment on AUDIT_VIEW/AUDIT_SEARCH)
   AUDIT_VIEW: "AUDIT_VIEW",
-};
 
-// Department has no @RequirePermission on its backend controller today (any
-// authenticated staff member can read/write it) — there is deliberately no
-// DEPARTMENT_READ constant here. Gating the nav item on a permission that
-// can never be granted would just hide a page everyone can actually reach.
+  // Consultation-linked gap modules - see V46 migration.
+  DIAGNOSIS_CREATE: "DIAGNOSIS_CREATE",
+  DIAGNOSIS_READ: "DIAGNOSIS_READ",
+  DIAGNOSIS_UPDATE: "DIAGNOSIS_UPDATE",
+  DIAGNOSIS_DELETE: "DIAGNOSIS_DELETE",
+  CONSENT_FORM_CREATE: "CONSENT_FORM_CREATE",
+  CONSENT_FORM_READ: "CONSENT_FORM_READ",
+  CONSENT_FORM_DELETE: "CONSENT_FORM_DELETE",
+  EMERGENCY_CASE_CREATE: "EMERGENCY_CASE_CREATE",
+  EMERGENCY_CASE_READ: "EMERGENCY_CASE_READ",
+  EMERGENCY_CASE_UPDATE: "EMERGENCY_CASE_UPDATE",
+  FEEDBACK_CREATE: "FEEDBACK_CREATE",
+  FEEDBACK_READ: "FEEDBACK_READ",
+
+  // Insurance Claim - see V47 migration.
+  INSURANCE_CLAIM_CREATE: "INSURANCE_CLAIM_CREATE",
+  INSURANCE_CLAIM_READ: "INSURANCE_CLAIM_READ",
+  INSURANCE_CLAIM_UPDATE: "INSURANCE_CLAIM_UPDATE",
+
+  // Reports - see V48 migration.
+  REPORTS_VIEW: "REPORTS_VIEW",
+  REPORTS_EXPORT: "REPORTS_EXPORT",
+
+  // Department - see V55 migration. Read stays permission-free on the
+  // backend (any authenticated staff member can read it, for dropdowns
+  // across ~15 pages) so there is deliberately no DEPARTMENT_READ constant
+  // here — but create/update/delete are gated, so the nav item to the full
+  // management page is gated on those instead (see navigation.js).
+  DEPARTMENT_CREATE: "DEPARTMENT_CREATE",
+  DEPARTMENT_UPDATE: "DEPARTMENT_UPDATE",
+  DEPARTMENT_DELETE: "DEPARTMENT_DELETE",
+};

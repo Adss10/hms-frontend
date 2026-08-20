@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import { Activity, ClipboardList, ListChecks, Users } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import StatCard from "../../components/ui/StatCard.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -91,7 +92,7 @@ export default function NurseDashboard() {
         {error ? (
           <p className="py-8 text-center text-sm text-accent-rose">{error}</p>
         ) : loading ? (
-          <p className="py-8 text-center text-sm text-ink-800/40">Loading…</p>
+          <LoadingState />
         ) : appointments.length === 0 ? (
           <p className="py-8 text-center text-sm text-ink-800/50">Nothing booked for today yet.</p>
         ) : (

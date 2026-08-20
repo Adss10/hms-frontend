@@ -69,4 +69,35 @@ export async function unwrap(promise) {
   return res.data.data;
 }
 
+// Shared by every document download() (patient/staff/doctor) - the backend
+// GET .../download either streams the file directly (local storage) or
+// returns { downloadUrl } as JSON (S3-backed storage: a presigned URL the
+// caller fetches separately, unauthenticated, on its own request - browsers
+// don't reliably auto-follow a cross-origin redirect from an endpoint that
+// required a preflight, which an Authorization-header request always does,
+// even though each leg's CORS headers are individually correct). Always
+// requested as a blob so a real file (any content-type) and a JSON body can
+// be told apart by inspecting the blob's own type after the fact.
+export async function downloadDocument(path, filename) {
+  const res = await api.get(path, { responseType: "blob" });
+  let blob = res.data;
+  if (blob.type && blob.type.includes("application/json")) {
+    // Presigned URL case - fetch its actual content into a blob too (a
+    // plain unauthenticated request, not through `api`/axios) so the
+    // download behaves identically either way: the `download` attribute
+    // below only reliably forces a save for a same-origin blob: URL, not
+    // for linking straight to a cross-origin presigned URL.
+    const { downloadUrl } = JSON.parse(await blob.text());
+    blob = await (await fetch(downloadUrl)).blob();
+  }
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename || "document";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export default api;

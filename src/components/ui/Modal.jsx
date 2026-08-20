@@ -15,8 +15,8 @@ export default function Modal({ open, onClose, title, description, children, wid
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4">
-      <div className="fixed inset-0 bg-ink-950/40" onClick={onClose} />
-      <div className={`relative w-full ${width} rounded-xl2 bg-surface-card p-6 shadow-pop`}>
+      <div className="animate-fade-in fixed inset-0 bg-ink-950/40" onClick={onClose} />
+      <div className={`animate-scale-in relative w-full ${width} rounded-xl2 bg-surface-card p-6 shadow-pop`}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             {title ? <h2 className="text-lg font-bold">{title}</h2> : null}

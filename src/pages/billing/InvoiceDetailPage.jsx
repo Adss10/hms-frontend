@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
-import { ArrowLeft, Ban, CreditCard, Undo2 } from "lucide-react";
+import { ArrowLeft, Ban, CreditCard, Download, Undo2 } from "lucide-react";
 import Card from "../../components/ui/Card.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { PERMISSIONS } from "../../lib/permissions.js";
-import { cancelInvoice, getInvoice } from "../../lib/api/billing.js";
+import { cancelInvoice, downloadInvoicePdf, getInvoice } from "../../lib/api/billing.js";
 import PaymentFormModal from "./PaymentFormModal.jsx";
 import RefundFormModal from "./RefundFormModal.jsx";
 
@@ -28,6 +28,7 @@ export default function InvoiceDetailPage() {
   const [refundTarget, setRefundTarget] = useState(null); // payment pending refund
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelError, setCancelError] = useState(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -49,6 +50,17 @@ export default function InvoiceDetailPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function handleDownloadPdf() {
+    setPdfLoading(true);
+    try {
+      await downloadInvoicePdf(invoice.id, invoice.invoiceNumber);
+    } catch {
+      // Best-effort - the button stays clickable for a retry.
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   async function handleCancel() {
     setCancelError(null);
@@ -104,6 +116,13 @@ export default function InvoiceDetailPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleDownloadPdf}
+              disabled={pdfLoading}
+              className="flex items-center gap-1.5 rounded-lg border border-ink-950/10 px-3 py-2 text-sm font-medium text-ink-800 hover:bg-surface-muted disabled:opacity-40"
+            >
+              <Download size={14} /> {pdfLoading ? "Preparing…" : "Download PDF"}
+            </button>
             {canPay && invoice.status !== "Cancelled" && balance > 0 ? (
               <button
                 onClick={() => setPaymentOpen(true)}

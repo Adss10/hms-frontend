@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Modal from "./Modal.jsx";
 
 export default function ConfirmDialog({
@@ -11,12 +11,20 @@ export default function ConfirmDialog({
   tone = "danger",
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (open) setError(null);
+  }, [open]);
 
   async function handleConfirm() {
     setSubmitting(true);
+    setError(null);
     try {
       await onConfirm();
       onClose();
+    } catch (err) {
+      setError(err.response?.data?.message || "Something went wrong. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -24,6 +32,7 @@ export default function ConfirmDialog({
 
   return (
     <Modal open={open} onClose={onClose} title={title} description={description} width="max-w-sm">
+      {error ? <p className="mt-2 text-sm text-accent-rose">{error}</p> : null}
       <div className="mt-2 flex justify-end gap-2">
         <button
           onClick={onClose}

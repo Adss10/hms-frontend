@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { HeartPulse, Lock, Mail } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import PasswordInput from "../components/ui/PasswordInput.jsx";
 
 export default function Login() {
   const { login, loading, error } = useAuth();
@@ -17,7 +18,7 @@ export default function Login() {
         ? "/select-hospital"
         : session.userType === "PlatformAdmin"
           ? "/platform"
-          : "/";
+          : "/dashboard";
       navigate(destination, { replace: true });
     } catch {
       // error is already surfaced via useAuth().error
@@ -53,19 +54,20 @@ export default function Login() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-ink-800">Password</label>
-            <div className="flex items-center gap-2 rounded-lg border border-ink-950/10 px-3 py-2.5 focus-within:border-brand-500">
-              <Lock size={16} className="text-ink-800/40" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-transparent text-sm outline-none"
-                autoComplete="current-password"
-              />
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="block text-sm font-medium text-ink-800">Password</label>
+              <Link to="/forgot-password" className="text-xs font-medium text-brand-600 hover:underline">
+                Forgot password?
+              </Link>
             </div>
+            <PasswordInput
+              icon={Lock}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              autoComplete="current-password"
+            />
           </div>
 
           {error ? <p className="text-sm text-accent-rose">{error}</p> : null}
@@ -77,6 +79,13 @@ export default function Login() {
           >
             {loading ? "Signing in…" : "Log in"}
           </button>
+
+          <p className="text-center text-sm text-ink-800/60">
+            New to Arogayam?{" "}
+            <Link to="/register-hospital" className="font-medium text-brand-600 hover:underline">
+              Register your hospital
+            </Link>
+          </p>
         </form>
       </div>
     </div>

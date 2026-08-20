@@ -1,4 +1,4 @@
-import api, { unwrap } from "../apiClient";
+import api, { downloadDocument, unwrap } from "../apiClient";
 
 // GET /staff — Page<StaffResponseDTO>, scoped to the active hospital.
 export function listStaff(params = {}) {
@@ -40,6 +40,20 @@ export function deleteStaff(id) {
   return unwrap(api.delete(`/staff/${id}`));
 }
 
+// Self-service - the current user's own pending "join this hospital as
+// staff" invites, across every hospital, not just the active one.
+export function listMyStaffInvites() {
+  return unwrap(api.get("/staff/invites/me"));
+}
+
+export function acceptStaffInvite(id) {
+  return unwrap(api.patch(`/staff/invites/${id}/accept`));
+}
+
+export function declineStaffInvite(id) {
+  return unwrap(api.patch(`/staff/invites/${id}/decline`));
+}
+
 // Full profile (staff + qualifications + specializations + experience +
 // availability + documents in one call) - unwrapped, same as patient profile.
 export async function getStaffProfile(staffId) {
@@ -65,6 +79,13 @@ export const staffSpecializations = subResource("specialization");
 export const staffExperience = subResource("experience");
 export const staffAvailability = subResource("availability");
 
+// Dated shifts (StaffScheduleController) - distinct from staffAvailability's
+// recurring weekly template. This is what actually gates appointment
+// booking: AppointmentServiceImpl.assertWithinDoctorSchedule() checks these
+// exact rows, not staffAvailability, so a doctor with none configured here
+// can never be booked.
+export const staffSchedule = subResource("schedule");
+
 export const staffDocuments = {
   list: async (staffId) => (await api.get(`/staff/${staffId}/documents`)).data,
 
@@ -79,17 +100,7 @@ export const staffDocuments = {
     return res.data;
   },
 
-  download: async (staffId, id, filename) => {
-    const res = await api.get(`/staff/${staffId}/documents/${id}/download`, { responseType: "blob" });
-    const url = window.URL.createObjectURL(res.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename || "document";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
-  },
+  download: (staffId, id, filename) => downloadDocument(`/staff/${staffId}/documents/${id}/download`, filename),
 
   remove: (staffId, id) => api.delete(`/staff/${staffId}/documents/${id}`),
 };

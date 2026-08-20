@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import Card from "../../components/ui/Card.jsx";
+import LoadingState from "../../components/ui/LoadingState.jsx";
 import { UserPlus } from "lucide-react";
 
 export default function RecentPatients({ patients, loading }) {
@@ -16,7 +17,7 @@ export default function RecentPatients({ patients, loading }) {
       </div>
 
       {loading ? (
-        <p className="text-sm text-ink-800/40">Loading…</p>
+        <LoadingState />
       ) : patients.length === 0 ? (
         <p className="text-sm text-ink-800/50">No patients registered yet.</p>
       ) : (

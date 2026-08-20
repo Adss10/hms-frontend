@@ -43,6 +43,20 @@ export function rescheduleAppointment(id, { appointmentDate, startTime, reason }
   return unwrap(api.post(`/appointment/${id}/reschedule`, { appointmentDate, startTime, reason }));
 }
 
+// UpdateAppointmentRequestDTO: appointmentType, priority, reason?, notes?.
+// "Paperwork" fields only - patient/doctor/date/time aren't editable here
+// (reschedule handles date/time, cancel+rebook handles patient/doctor).
+// Backend rejects this once the appointment is Cancelled.
+export function updateAppointment(id, payload) {
+  return unwrap(api.put(`/appointment/${id}`, payload));
+}
+
+// Hard delete - backend only allows this while status is still Scheduled
+// (anything touched further, including Cancelled, must stay as history).
+export function deleteAppointment(id) {
+  return unwrap(api.delete(`/appointment/${id}`));
+}
+
 // CancelAppointmentRequestDTO: cancellationReason is required.
 export function cancelAppointment(id, cancellationReason) {
   return unwrap(api.post(`/appointment/${id}/cancel`, { cancellationReason }));
